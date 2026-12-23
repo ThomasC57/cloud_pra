@@ -5,12 +5,12 @@
   const table = (cols, rows, cls, csv) => `${csv ? `<button type="button" class="csv" data-csv="${csv}">Exporter en CSV</button>` : ''}<div class="defile" tabindex="0"><table class="${cls || ''}"><thead><tr>${cols.map(c => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
   /* ---------- Simulateur ---------- */
-  const sim = new Sim(); let sel = null, mode = '2d', vue = 'tout', pause = false, v3 = null, visible = true;
+  const sim = new Sim(); let sel = null, compo = null, mode = '2d', vue = 'tout', pause = false, v3 = null, visible = true;
   const couches = { data: true, elec: true, air: true, temp: true }, scene = $('#scene'), v2 = new Vue2D(scene, choisir);
 
   function onglet(id) { $$('.onglets button').forEach(b => { const on = b.id === 'o-' + id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $('#p-' + b.id.slice(2)).hidden = !on; }); }
   $$('.onglets button').forEach((b, i, l) => { b.onclick = () => onglet(b.id.slice(2)); b.onkeydown = e => { const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (k) { const n = l[(i + k + l.length) % l.length]; onglet(n.id.slice(2)); n.focus(); } }; });
-  function choisir(id) { sel = id; onglet('equip'); fiche(); rendre(); }
+  function choisir(id) { sel = id; compo = null; onglet('equip'); fiche(); rendre(); }
 
   /* Un rayon à la fois : tout tient à côté du schéma, sans faire défiler la page. */
   const ICO = {"Scénarios": "M4 3l12 7-12 7z", "Énergie": "M11 2L4 11h5l-1 7 7-9h-5z", "Refroidissement": "M10 2v16M3 6l14 8M17 6L3 14", "Connexions": "M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14M3 10h14M10 3c-4 4-4 10 0 14c4-4 4-10 0-14", "Réseau": "M7 3h6v4H7zM2 13h6v4H2zM12 13h6v4h-6zM10 7v3M5 13v-3h10v3", "Serveurs et stockage": "M3 3h14v5H3zM3 12h14v5H3zM6 5.5h.1M6 14.5h.1", "Sinistres": "M10 3l8 14H2zM10 8v4M10 14.6v.1"}, COURT = { Refroidissement: 'Froid', 'Serveurs et stockage': 'Serveurs' }, rayons = ['Scénarios', ...D.pannes.map(g => g.groupe)];
@@ -29,15 +29,29 @@
 
   function specs(e) { return `<dl class="specs">${e.specs.map(s => `<div><dt>${s[0]}</dt><dd>${s[1]}</dd></div>`).join('')}${e.prix ? `<div><dt>Prix estimé</dt><dd>${e.prix}</dd></div>` : ''}</dl>`; }
   const estPanne = id => D.pannes.some(g => g.items.some(i => i[0] === id));
+  /* Un composant : specs constructeur, mesures simulées, effet d'une panne. */
+  let trace = [];
+  function piece(k) { if (!sel) return; compo = k; trace = []; onglet('equip'); fiche(); const f = vues3.fps; if (mode === 'fps' && f) { if (k) f.ouvrir(sel, k); else f.montrer(null); } }
+  const puces = id => { const l = COMPO.liste(id); return l.length ? `<h4>Composants</h4><div class="puces">${l.map(c => `<button type="button" data-k="${c.id}">${c.nom}</button>`).join('')}</div>` : ''; };
+  function ficheCompo(c, x) {
+    c.innerHTML = `<button type="button" class="retour" data-k="">Retour à ${D.equip[sel].nom}</button><h3>${x.titre}</h3><div class="perfs">${x.mesures(sim).map(() => '<div><span></span><b></b><i><u></u></i></div>').join('')}</div>${x.graphe ? `<figure class="courbe"><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path/></svg><figcaption>${x.graphe} estimée, évolution récente</figcaption></figure>` : ''}${x.coeurs ? `<h4>Charge de chaque cœur</h4><div class="coeurs" aria-hidden="true">${'<i><u></u></i>'.repeat(x.coeurs)}</div>` : ''}<h4>Spécifications</h4><dl class="specs">${x.specs.map(s => `<div><dt>${s[0]}</dt><dd>${s[1]}</dd></div>`).join('')}</dl><h4>S'il tombe en panne</h4><p>${x.si}</p><p class="note">Charges, températures et puissances estimées par le simulateur.</p>`.replace("S'il tombe en panne", 'En cas de panne'); c.scrollTop = 0; perfs();
+  }
+  function perfs() {
+    const c = $('#p-equip'), x = COMPO.liste(sel).find(y => y.id === compo), l = x.mesures(sim), n = c.querySelectorAll('.perfs>div'); n.forEach((d, i) => { const m = l[i]; d.hidden = !m; if (!m) return; set(d.children[0], m[0]); set(d.children[1], m[2]); d.children[2].hidden = m[1] == null; if (m[1] != null) { d.children[2].firstChild.style.width = Math.min(100, m[1] * 100) + '%'; d.dataset.n = m[1] > .9 && m[0] !== 'Cycle' && m[0] !== 'Charge' || (m[0] === 'Charge' && m[1] > .9 && compo === 'cpu') ? 'ko' : ''; } });
+    if (x.graphe) { if (!pause || !trace.length) { trace.push(l[0][1] || 0); if (trace.length > 90) trace.shift(); } const k = trace.length > 1 ? trace : [trace[0], trace[0]]; c.querySelector('.courbe path').setAttribute('d', k.map((v, i) => `${i ? 'L' : 'M'}${(100 - (k.length - 1 - i) * 100 / 89).toFixed(1)} ${(29 - v * 28).toFixed(1)}`).join('')); }
+    if (x.detail) { const d = x.detail(sim); c.querySelectorAll('.coeurs u').forEach((u, i) => { u.style.height = d[i] * 100 + '%'; }); }
+  }
+  $('#p-equip').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) piece(b.dataset.k || null); });
   function fiche() {
+    if (sel && compo) { const x = COMPO.liste(sel).find(y => y.id === compo); if (x) return ficheCompo($('#p-equip'), x); compo = null; }
     const c = $('#p-equip'); if (!sel) { c.innerHTML = '<p class="vide">Cliquez sur une baie ou un appareil du schéma pour voir ses specs, sa température et son alimentation.</p>'; return; }
     const b = D.baies[sel];
     if (b) { c.innerHTML = `<h3>${b.nom}</h3><p data-v="baie"></p>${b.liste.map(id => `<details name="baie" ${/hv1/.test(id) ? 'open' : ''}><summary><span>${D.equip[id].nom}</span><em data-tq="${id}"></em></summary><p>${D.equip[id].role}</p>${specs(D.equip[id])}</details>`).join('')}`; }
-    else { const e = D.equip[sel]; c.innerHTML = `<h3>${e.nom}</h3><p>${e.role}</p><dl class="vif"><div><dt>État</dt><dd data-v="etat"></dd></div>${['Site de secours', 'Utilisateurs'].includes(e.type) ? '' : '<div><dt>Température</dt><dd data-v="temp"></dd></div>'}<div><dt>Alimentation</dt><dd data-v="alim"></dd></div></dl><div data-v="vms"></div>${estPanne(sel) ? `<label class="inter"><input type="checkbox" role="switch" data-p="${sel}"><span>Mettre en panne</span></label>` : ''}<h4>Spécifications</h4>${specs(e)}`; }
+    else { const e = D.equip[sel]; c.innerHTML = `<h3>${e.nom}</h3><p>${e.role}</p><dl class="vif"><div><dt>État</dt><dd data-v="etat"></dd></div>${['Site de secours', 'Utilisateurs'].includes(e.type) ? '' : '<div><dt>Température</dt><dd data-v="temp"></dd></div>'}<div><dt>Alimentation</dt><dd data-v="alim"></dd></div></dl><div data-v="vms"></div>${estPanne(sel) ? `<label class="inter"><input type="checkbox" role="switch" data-p="${sel}"><span>Mettre en panne</span></label>` : ''}${puces(sel)}<h4>Spécifications</h4>${specs(e)}`; }
     vif();
   }
   function vif() {
-    const c = $('#p-equip'), v = k => c.querySelector(`[data-v=${k}]`), e = sim.e; if (!sel || c.hidden) return;
+    const c = $('#p-equip'), v = k => c.querySelector(`[data-v=${k}]`), e = sim.e; if (!sel || c.hidden) return; if (compo) return perfs();
     c.querySelectorAll('[data-tq]').forEach(n => { const id = n.dataset.tq; set(n, e.up[id] ? Math.round(sim.tempEquip(id)) + ' °C' : 'Arrêté'); n.className = e.up[id] ? '' : 'ko'; });
     if (v('baie')) { const l = D.baies[sel].liste, w = l.reduce((a, id) => a + (e.up[id] && D.equip[id].w || 0), 0); set(v('baie'), `Air froid ${Math.round(sim.temp)} °C, sortie ${Math.round(sim.temp + w / 70)} °C, ${w} W consommés. Voie A ${e.voie.A ? 'alimentée' : 'coupée'}, voie B ${e.voie.B ? 'alimentée' : 'coupée'}.`); return; }
     const q = D.equip[sel], ok = sel === 'batA' ? e.batA : sel === 'batB' ? e.batB : e.up[sel]; set(v('etat'), ok ? 'En service' : 'Arrêté'); v('etat').className = ok ? 'ok' : 'ko'; if (v('temp')) set(v('temp'), Math.round(sel === 'rplk' ? 30 : sim.tempEquip(sel)) + ' °C');
@@ -65,7 +79,7 @@
   const vues3 = {}, active = () => vues3[mode] || v2, script = {}, une = src => script[src] = script[src] || charger(src);
   const CREER = {
     '3d': async () => { await une('js/view3d.js'); return v3 = new Vue3D(scene, choisir); },
-    fps: async () => { await une('js/visite.js'); return new Visite(scene, { choisir, estPanne, panne: id => { if (id === 'secteur' || estPanne(id)) { sim.basculerPanne(id); rendre(true); } }, scenario: i => { if (i < 0) sim.reset(); else if (D.scenarios[i]) sim.scenario(D.scenarios[i][1]); rendre(true); }, suivant: () => { const b = $('#guide:not([hidden]) [data-g="1"]'); if (b) b.click(); } }); }
+    fps: async () => { await une('js/visite.js'); await une('js/inspection.js'); return new Visite(scene, { choisir, piece, estPanne, panne: id => { if (id === 'secteur' || estPanne(id)) { sim.basculerPanne(id); rendre(true); } }, scenario: i => { if (i < 0) sim.reset(); else if (D.scenarios[i]) sim.scenario(D.scenarios[i][1]); rendre(true); }, suivant: () => { const b = $('#guide:not([hidden]) [data-g="1"]'); if (b) b.click(); } }); }
   };
   async function passer(m) {
     const msg = $('#msg3d'); msg.hidden = true;
@@ -127,5 +141,5 @@
   $('#risques').innerHTML = D.vigilance.map(v => `<div><dt>${v[0]}</dt><dd>${v[1]}</dd></div>`).join(''); $('#sources').innerHTML = D.sources.map(s => `<li><a href="${s[1]}">${s[0]}</a></li>`).join('');
 
   const liens = $$('.barre nav a'), io = new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting) liens.forEach(a => { if (a.hash === '#' + x.target.id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); }); }), { rootMargin: '-30% 0px -65%' }); $$('main section[id]').forEach(s => io.observe(s));
-  window.PRA = { sim, rendre, choisir, passer, cadrer, onglet, proc, mettrePause, basculerTheme: () => $('#theme').click(), get mode() { return mode; }, get vue() { return vue; }, get v3() { return v3; }, get visite() { return vues3.fps; } };
+  window.PRA = { sim, piece, rendre, choisir, passer, cadrer, onglet, proc, mettrePause, basculerTheme: () => $('#theme').click(), get mode() { return mode; }, get vue() { return vue; }, get v3() { return v3; }, get visite() { return vues3.fps; } };
 })();

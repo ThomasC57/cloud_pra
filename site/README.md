@@ -6,6 +6,8 @@ Ouvrir `index.html` dans un navigateur. Aucune installation ni connexion Interne
 - `js/sim.js` : moteur de simulation (énergie, réseau, température, reprise)
 - `js/view2d.js`, `js/view3d.js` : les deux schémas, pilotés par le même moteur
 - `js/visite.js` : visite à la première personne de la salle, du couloir et des bureaux, même moteur
+- `js/composants.js` : composants internes, performances et effet d'une panne
+- `js/inspection.js` : ouverture animée d'un appareil dans la visite
 - `js/app.js` : panneau, thème, calculateur de budget, listes à cocher
 - `js/outils.js` : démonstration guidée, recherche (Ctrl K), lien de partage, plein écran, frise, export CSV
 
