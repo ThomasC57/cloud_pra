@@ -5,10 +5,11 @@ Ouvrir `index.html` dans un navigateur. Aucune installation ni connexion Interne
 - `js/data.js` : specs, prix, VM, procédures, pannes proposées
 - `js/sim.js` : moteur de simulation (énergie, réseau, température, reprise)
 - `js/view2d.js`, `js/view3d.js` : les deux schémas, pilotés par le même moteur
+- `js/visite.js` : visite à la première personne de la salle, du couloir et des bureaux, même moteur
 - `js/app.js` : panneau, thème, calculateur de budget, listes à cocher
 - `js/outils.js` : démonstration guidée, recherche (Ctrl K), lien de partage, plein écran, frise, export CSV
 
-Paramètres d'adresse : `?vue=3d`, `?cadre=site` ou `pra`, `?pannes=secteur.ups1`, `?demo`.
+Paramètres d'adresse : `?vue=3d` ou `visite`, `?cadre=site` ou `pra`, `?pannes=secteur.ups1`, `?demo`.
 
 Publication sur GitHub Pages : voir le `README.md` à la racine.
 

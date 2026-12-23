@@ -12,10 +12,14 @@
   $$('.onglets button').forEach((b, i, l) => { b.onclick = () => onglet(b.id.slice(2)); b.onkeydown = e => { const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (k) { const n = l[(i + k + l.length) % l.length]; onglet(n.id.slice(2)); n.focus(); } }; });
   function choisir(id) { sel = id; onglet('equip'); fiche(); rendre(); }
 
-  $('#p-pannes').innerHTML = `<h3>Scénarios</h3><div class="scenarios">${D.scenarios.map((s, i) => `<button type="button" data-s="${i}">${s[0]}</button>`).join('')}</div>` + D.pannes.map(g => `<fieldset><legend>${g.groupe}</legend>${g.items.map(i => `<label class="inter"><input type="checkbox" role="switch" data-p="${i[0]}"><span>${i[1]}</span></label>`).join('')}</fieldset>`).join('');
+  /* Un rayon à la fois : tout tient à côté du schéma, sans faire défiler la page. */
+  const ICO = {"Scénarios": "M4 3l12 7-12 7z", "Énergie": "M11 2L4 11h5l-1 7 7-9h-5z", "Refroidissement": "M10 2v16M3 6l14 8M17 6L3 14", "Connexions": "M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14M3 10h14M10 3c-4 4-4 10 0 14c4-4 4-10 0-14", "Réseau": "M7 3h6v4H7zM2 13h6v4H2zM12 13h6v4h-6zM10 7v3M5 13v-3h10v3", "Serveurs et stockage": "M3 3h14v5H3zM3 12h14v5H3zM6 5.5h.1M6 14.5h.1", "Sinistres": "M10 3l8 14H2zM10 8v4M10 14.6v.1"}, COURT = { Refroidissement: 'Froid', 'Serveurs et stockage': 'Serveurs' }, rayons = ['Scénarios', ...D.pannes.map(g => g.groupe)];
+  $('#p-pannes').innerHTML = `<div class="rayons" role="group" aria-label="Type d'incident">${rayons.map((r, i) => `<button type="button" data-r="${i}" aria-pressed="${!i}"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="${ICO[r]}"/></svg><span>${COURT[r] || r}</span><b hidden></b></button>`).join('')}</div><div class="rayon" data-r="0"><h3>Scénarios</h3><div class="scenarios">${D.scenarios.map((s, i) => `<button type="button" data-s="${i}">${s[0]}</button>`).join('')}</div></div>` + D.pannes.map((g, n) => `<fieldset class="rayon" data-r="${n + 1}" hidden><legend>${g.groupe}</legend>${g.items.map(i => `<label class="inter"><input type="checkbox" role="switch" data-p="${i[0]}"><span>${i[1]}</span></label>`).join('')}</fieldset>`).join('');
+  $$('.rayons button').forEach(b => { b.onclick = () => { $$('.rayons button').forEach(x => x.setAttribute('aria-pressed', x === b)); $$('.rayon').forEach(x => { x.hidden = x.dataset.r !== b.dataset.r; }); }; });
+  function compter() { $$('.rayons button').forEach((b, i) => { const n = i ? D.pannes[i - 1].items.filter(x => sim.pannes.has(x[0])).length : 0, c = b.lastElementChild; c.hidden = !n; set(c, String(n)); }); }
   $('#p-pannes').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) { sim.scenario(D.scenarios[b.dataset.s][1]); rendre(true); } });
   document.addEventListener('change', e => { const p = e.target.dataset && e.target.dataset.p; if (p) { sim.basculerPanne(p); rendre(true); } });
-  $('#decisions').innerHTML = `<label class="inter"><input type="checkbox" role="switch" id="auto" checked><span>Appliquer les procédures automatiquement</span></label><div class="actions"><button type="button" id="a-azure" class="b-pra">Basculer vers Azure</button><button type="button" id="a-immu">Restaurer une copie saine</button><button type="button" id="a-retour">Revenir sur site</button><button type="button" id="a-zero">Réinitialiser</button></div>`;
+  $('#decisions').innerHTML = `<label class="inter"><input type="checkbox" role="switch" id="auto" checked><span>Procédures automatiques</span></label><div class="actions"><button type="button" id="a-azure" class="b-pra">Basculer vers Azure</button><button type="button" id="a-immu">Restaurer une copie</button><button type="button" id="a-retour">Revenir sur site</button><button type="button" id="a-zero">Réinitialiser</button></div>`;
   $('#auto').onchange = e => { sim.auto = e.target.checked; }; $('#a-azure').onclick = () => { sim.basculerAzure(); rendre(true); }; $('#a-immu').onclick = () => { sim.restaurer(); rendre(true); }; $('#a-retour').onclick = () => { sim.retourSite(); rendre(true); }; $('#a-zero').onclick = () => { sim.reset(); rendre(true); };
 
   $('#mesures').innerHTML = [['temp', 'Salle'], ['ups1', 'Onduleur A'], ['ups2', 'Onduleur B'], ['net', 'Internet'], ['repl', 'Dernière copie Azure']].map(m => `<div data-m="${m[0]}"><span>${m[1]}</span><b></b></div>`).join('');
@@ -28,7 +32,7 @@
   function fiche() {
     const c = $('#p-equip'); if (!sel) { c.innerHTML = '<p class="vide">Cliquez sur une baie ou un appareil du schéma pour voir ses specs, sa température et son alimentation.</p>'; return; }
     const b = D.baies[sel];
-    if (b) { c.innerHTML = `<h3>${b.nom}</h3><p data-v="baie"></p>${b.liste.map(id => `<details ${/hv1/.test(id) ? 'open' : ''}><summary><span>${D.equip[id].nom}</span><em data-tq="${id}"></em></summary><p>${D.equip[id].role}</p>${specs(D.equip[id])}</details>`).join('')}`; }
+    if (b) { c.innerHTML = `<h3>${b.nom}</h3><p data-v="baie"></p>${b.liste.map(id => `<details name="baie" ${/hv1/.test(id) ? 'open' : ''}><summary><span>${D.equip[id].nom}</span><em data-tq="${id}"></em></summary><p>${D.equip[id].role}</p>${specs(D.equip[id])}</details>`).join('')}`; }
     else { const e = D.equip[sel]; c.innerHTML = `<h3>${e.nom}</h3><p>${e.role}</p><dl class="vif"><div><dt>État</dt><dd data-v="etat"></dd></div>${['Site de secours', 'Utilisateurs'].includes(e.type) ? '' : '<div><dt>Température</dt><dd data-v="temp"></dd></div>'}<div><dt>Alimentation</dt><dd data-v="alim"></dd></div></dl><div data-v="vms"></div>${estPanne(sel) ? `<label class="inter"><input type="checkbox" role="switch" data-p="${sel}"><span>Mettre en panne</span></label>` : ''}<h4>Spécifications</h4>${specs(e)}`; }
     vif();
   }
@@ -45,7 +49,7 @@
   $('#p-journal').addEventListener('click', e => { if (e.target.id !== 'rapport') return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([sim.rapport()], { type: 'text/plain;charset=utf-8' })); a.download = 'rapport-essai-pra.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
 
   function rendre(tout) {
-    const e = sim.e; if (mode === '3d' && v3) v3.maj(sim, sel); else v2.maj(sim, sel);
+    const e = sim.e; active().maj(sim, sel); compter();
     set($('#horloge'), Sim.heure(sim.t)); const a = sim.journal[0]; const an = $('#annonce'); set(an, a.txt); an.dataset.n = a.niveau;
     $$('[data-p]').forEach(i => { i.checked = sim.pannes.has(i.dataset.p); });
     const m = (k, v, n) => { const d = $(`[data-m=${k}]`); set(d.lastChild, v); d.dataset.n = n || ''; };
@@ -58,24 +62,31 @@
   }
 
   function charger(src) { return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
+  const vues3 = {}, active = () => vues3[mode] || v2, script = {}, une = src => script[src] = script[src] || charger(src);
+  const CREER = {
+    '3d': async () => { await une('js/view3d.js'); return v3 = new Vue3D(scene, choisir); },
+    fps: async () => { await une('js/visite.js'); return new Visite(scene, { choisir, estPanne, panne: id => { if (id === 'secteur' || estPanne(id)) { sim.basculerPanne(id); rendre(true); } }, scenario: i => { if (i < 0) sim.reset(); else if (D.scenarios[i]) sim.scenario(D.scenarios[i][1]); rendre(true); }, suivant: () => { const b = $('#guide:not([hidden]) [data-g="1"]'); if (b) b.click(); } }); }
+  };
   async function passer(m) {
     const msg = $('#msg3d'); msg.hidden = true;
-    if (m === '3d' && !v3) { msg.textContent = 'Chargement de la vue 3D…'; msg.hidden = false; try { await charger('vendor/three.bundle.js'); await charger('js/view3d.js'); await document.fonts.load('600 52px "Barlow Condensed"'); v3 = new Vue3D(scene, choisir); for (const c in couches) v3.couche(c, couches[c]); msg.hidden = true; } catch (e) { console.error(e); msg.textContent = 'La vue 3D ne peut pas s\'afficher : WebGL n\'est pas disponible dans ce navigateur. La vue 2D montre les mêmes informations.'; setTimeout(() => { msg.hidden = true; }, 7000); m = '2d'; } }
-    mode = m; scene.dataset.mode = m; $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); if (v3) { v3.taille(); if (m === '3d') v3.vue(vue); } if (m === '2d') v2.vue(vue); rendre();
+    if (CREER[m] && !vues3[m]) { msg.textContent = m === 'fps' ? 'Ouverture des locaux…' : 'Chargement de la vue 3D…'; msg.hidden = false; try { await une('vendor/three.bundle.js'); await Promise.all(['600 52px "Barlow Condensed"', '500 30px Barlow'].map(f => document.fonts.load(f))); if (!vues3[m]) { const v = vues3[m] = await CREER[m](); for (const c in couches) v.couche(c, couches[c]); } msg.hidden = true; } catch (e) { console.error(e); msg.textContent = 'Cette vue ne peut pas s\'afficher : WebGL n\'est pas disponible dans ce navigateur. La vue 2D montre les mêmes informations.'; setTimeout(() => { msg.hidden = true; }, 7000); m = '2d'; } }
+    const avant = mode, f = vues3.fps; mode = m; scene.dataset.mode = m; $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); $('#vues').hidden = m === 'fps'; $('#lieux').hidden = m !== 'fps'; if (f) { f.actif = m === 'fps'; if (m !== 'fps') f.sortir(); }
+    if (vues3[m]) vues3[m].taille(); if (m !== 'fps') active().vue(vue); else if (avant !== m && vue === 'pra') f.vue('pra'); rendre();
   }
+  $$('#lieux button').forEach(b => { b.onclick = () => { vues3.fps.aller(b.dataset.lieu); vues3.fps.cv.focus({ preventScroll: true }); }; });
   scene.dataset.mode = '2d'; $$('#mode button').forEach(b => b.onclick = () => passer(b.dataset.mode));
-  function cadrer(v) { vue = v; $$('#vues button').forEach(x => x.setAttribute('aria-pressed', x.dataset.vue === v)); (mode === '3d' ? v3 : v2).vue(v); }
+  function cadrer(v) { vue = v; $$('#vues button').forEach(x => x.setAttribute('aria-pressed', x.dataset.vue === v)); active().vue(v); }
   $$('#vues button').forEach(b => b.onclick = () => cadrer(b.dataset.vue));
-  $$('#couches input').forEach(i => i.onchange = () => { couches[i.dataset.c] = i.checked; v2.couche(i.dataset.c, i.checked); if (v3) v3.couche(i.dataset.c, i.checked); rendre(); });
+  $$('#couches input').forEach(i => i.onchange = () => { couches[i.dataset.c] = i.checked; v2.couche(i.dataset.c, i.checked); Object.values(vues3).forEach(v => v.couche(i.dataset.c, i.checked)); rendre(); });
   const mettrePause = p => { pause = p; set($('#pause'), p ? 'Reprendre' : 'Pause'); v2.pause(p); }; $('#pause').onclick = () => mettrePause(!pause);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) mettrePause(true);
-  new IntersectionObserver(l => { visible = l[0].isIntersecting; }).observe($('#simulateur'));
+  new IntersectionObserver(l => { visible = l[0].isIntersecting; }).observe($('#poste'));
   let av = performance.now(), dernier = 0;
-  (function boucle(ms) { const dt = Math.min(.1, (ms - av) / 1000 || 0); av = ms; if (visible && !document.hidden) { if (!pause) sim.step(dt * +$('#vitesse').value); if (ms - dernier > 120) { dernier = ms; rendre(); } if (mode === '3d' && v3) v3.image(ms, dt, !pause); } requestAnimationFrame(boucle); })(av);
+  (function boucle(ms) { const dt = Math.min(.1, (ms - av) / 1000 || 0); av = ms; if (visible && !document.hidden) { if (!pause) sim.step(dt * +$('#vitesse').value); if (ms - dernier > 120) { dernier = ms; rendre(); } if (vues3[mode]) vues3[mode].image(ms, dt, !pause); } requestAnimationFrame(boucle); })(av);
   fiche(); rendre(true);
 
   const sombre = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
-  function majTheme() { const s = sombre(); document.documentElement.classList.toggle('nuit', s); $('#theme span').textContent = s ? 'Clair' : 'Sombre'; $('#theme').setAttribute('aria-label', s ? 'Passer au thème clair' : 'Passer au thème sombre'); $('meta[name=theme-color]').content = s ? '#19222b' : '#ffffff'; if (v3) { v3.theme(); rendre(); } }
+  function majTheme() { const s = sombre(); document.documentElement.classList.toggle('nuit', s); $('#theme span').textContent = s ? 'Clair' : 'Sombre'; $('#theme').setAttribute('aria-label', s ? 'Passer au thème clair' : 'Passer au thème sombre'); $('meta[name=theme-color]').content = s ? '#19222b' : '#ffffff'; if (Object.keys(vues3).length) { Object.values(vues3).forEach(v => v.theme()); rendre(); } }
   $('#theme').onclick = () => { const r = document.documentElement; r.dataset.theme = sombre() ? 'light' : 'dark'; try { localStorage.setItem('pra-theme', r.dataset.theme); } catch (e) { /* rien */ } majTheme(); };
   majTheme();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', majTheme);
@@ -116,5 +127,5 @@
   $('#risques').innerHTML = D.vigilance.map(v => `<div><dt>${v[0]}</dt><dd>${v[1]}</dd></div>`).join(''); $('#sources').innerHTML = D.sources.map(s => `<li><a href="${s[1]}">${s[0]}</a></li>`).join('');
 
   const liens = $$('.barre nav a'), io = new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting) liens.forEach(a => { if (a.hash === '#' + x.target.id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); }); }), { rootMargin: '-30% 0px -65%' }); $$('main section[id]').forEach(s => io.observe(s));
-  window.PRA = { sim, rendre, choisir, passer, cadrer, onglet, proc, mettrePause, basculerTheme: () => $('#theme').click(), get mode() { return mode; }, get vue() { return vue; }, get v3() { return v3; } };
+  window.PRA = { sim, rendre, choisir, passer, cadrer, onglet, proc, mettrePause, basculerTheme: () => $('#theme').click(), get mode() { return mode; }, get vue() { return vue; }, get v3() { return v3; }, get visite() { return vues3.fps; } };
 })();
