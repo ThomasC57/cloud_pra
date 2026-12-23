@@ -3,8 +3,9 @@
 (function (root) {
   const D = root.DATA;
   const BATT = 500, DEBUT = 600; /* Wh par onduleur ; départ à 10 h 00 */
-  const T = { consigne: 22, alerte: 32, arret: 45, pente: 0.4, boot: 5, local: 15, sansVeeam: 45, decision: 10, enquete: 30, retour: 30, copieSaine: 240 };
-  const SALLE = ['r1', 'r2', 'fw1', 'fw2', 'l3a', 'l3b', 'l2a', 'l2b', 'hv1', 'hv2', 'cam', 'bkp'];
+  const T = { consigne: 22, alerte: 32, arret: 45, pente: 0.4, boot: 5, local: 15, sansVeeam: 45, decision: 10, enquete: 20, enqueteTard: 180, retour: 30, copieTard: 1440 };
+  const SALLE = ['r1', 'r2', 'fw1', 'fw2', 'l3a', 'l3b', 'l2a', 'l2b', 'hv1', 'hv2', 'cam', 'bkp', 'sbk'];
+  const RANCON = ['rancon', 'rancontard'];
 
   function heure(t) { const m = Math.floor(t + DEBUT), j = Math.floor(m / 1440); const h = String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); return j ? 'J+' + j + ' ' + h : h; }
   function duree(m) { m = Math.round(m); if (m < 60) return m + ' min'; const h = Math.floor(m / 60), r = m % 60; if (h >= 48) return Math.round(h / 24) + ' j'; return h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : ''); }
@@ -27,10 +28,10 @@
     if (this.pannes.has(id)) {
       this.pannes.delete(id); this.log('Réparé : ' + this.nomPanne(id) + '.', 'ok');
       if (id === 'incendie' || id === 'site') { this.temp = 24; this.surchauffe = false; this.batt = { ups1: BATT, ups2: BATT }; } /* salle remise en état */
-      if (id === 'rancon') this.vms.forEach(v => { if (v.st === 'enc') { v.st = 'boot'; v.eta = this.t + T.boot; } });
+      if (RANCON.includes(id)) this.vms.forEach(v => { if (v.st === 'enc') { v.st = 'boot'; v.eta = this.t + T.boot; } });
     } else {
       this.pannes.add(id); this.log('Incident : ' + this.nomPanne(id) + '.', 'ko');
-      if (id === 'rancon') this.vms.forEach(v => { if (v.loc !== 'azure' && v.st === 'on') { v.st = 'enc'; v.downAt = this.t; } });
+      if (RANCON.includes(id)) this.vms.forEach(v => { if (v.loc !== 'azure' && v.st === 'on') { v.st = 'enc'; v.downAt = this.t; } });
     }
     this.calcul(); this.services(0);
   };
@@ -47,11 +48,10 @@
     up.batA = secteur; up.batB = secteur; up.rplk = secteur && !p.has('rplk'); up.azure = !p.has('azure');
     const l3 = up.l3a || up.l3b, l2 = up.l2a || up.l2b, fw = up.fw1 || up.fw2, coeur = l3 && l2;
     const voie1 = up.r1 && !p.has('fai1'), voie2 = up.r2 && !p.has('fai2'), internet = (voie1 || voie2) && coeur && fw;
-    const veeam = this.vm('veeam');
     this.e = {
       secteur, voie, up, morte, site, l2, coeur, fw, internet, fai1: voie1 && coeur && fw, fai2: voie2 && coeur && fw && !voie1, fai2pret: voie2,
-      batA: up.batA && coeur, batB: up.batB && coeur && !p.has('fibreB'), incendie: p.has('incendie'), rancon: p.has('rancon'),
-      sauvegarde: up.bkp && l2 && veeam.st === 'on' && veeam.loc !== 'azure', azureActif: this.vms.some(v => v.loc === 'azure')
+      batA: up.batA && coeur, batB: up.batB && coeur && !p.has('fibreB'), incendie: p.has('incendie'), rancon: RANCON.some(x => p.has(x)),
+      sauvegarde: up.bkp && up.sbk && l2 && !this.vms.some(v => v.st === 'enc'), azureActif: this.vms.some(v => v.loc === 'azure')
     };
     const e = this.e;
     e.copieB = e.sauvegarde && e.batB && up.rplk; e.blob = e.sauvegarde && internet && up.azure;
@@ -78,11 +78,14 @@
   };
   P.restaurer = function () {
     const src = this.e.up.bkp ? 'SN BKP' : this.e.up.rplk ? 'SN RPLK' : this.e.up.azure ? 'Azure Blob' : null;
-    const ordre = { dc1: 60, dc2: 60, metier: 120, fic: 240, infra: 300, superv: 300, veeam: 45 };
+    const local = src === 'SN BKP', tard = this.pannes.has('rancontard');
+    /* Minutes après la décision : contrôle, démarrage depuis la sauvegarde SSD, vérification. */
+    const ordre = { dc1: 25, dc2: 40, metier: 55, fic: 110, infra: 240, superv: 240 };
+    const facteur = (tard ? 2 : 1) * (local ? 1 : 3), plus = this.e.up.sbk ? 0 : T.sansVeeam;
     const cibles = this.vms.filter(v => v.st === 'enc'); if (!cibles.length) return false;
     if (!src) { this.log('Aucune copie immuable accessible.', 'ko'); return false; }
-    cibles.forEach(v => { v.st = 'immuable'; v.eta = this.t + ordre[v.id]; v.perte = T.copieSaine; });
-    this.log('Restauration d\'une copie immuable saine depuis ' + src + ', datée de 4 h avant l\'attaque.', 'pra'); this.calcul(); this.services(0); return true;
+    cibles.forEach(v => { v.st = 'immuable'; v.eta = this.t + ordre[v.id] * facteur + plus; v.perte = Math.max(v.downAt - v.sauv, local ? 0 : 720, tard ? T.copieTard : 0); });
+    this.log('Restauration d\'une copie saine depuis ' + src + (tard ? ', antérieure de 24 h à l\'attaque visible.' : local ? ', la dernière avant l\'attaque.' : ', plus ancienne et plus lente que SN BKP.'), 'pra'); this.calcul(); this.services(0); return true;
   };
   P.peutRentrer = function () { const e = this.e; return e.azureActif && e.coeur && (e.up.hv1 || e.up.hv2) && e.internet && this.retourEta == null && !this.vms.some(v => v.st === 'failover' && v.crit); };
   P.retourSite = function () { if (!this.peutRentrer()) return false; this.retourEta = this.t + T.retour; this.log('Synchronisation inverse vers le site, sans arrêt des utilisateurs.', 'pra'); return true; };
@@ -123,7 +126,7 @@
       if (v.st !== 'off' && !n.up[v.loc]) { if (v.downAt == null) v.downAt = t; v.st = 'off'; }
       if (v.st === 'off') {
         if (n.up[v.home]) { v.loc = v.home; v.st = 'boot'; v.eta = t + T.boot; v.perte = 0; }
-        else if (n.up[autre] && n.up.bkp && n.l2) { const sv = this.vm('veeam'); v.loc = autre; v.st = 'restore'; v.eta = t + (sv.st === 'on' ? T.local : T.sansVeeam); v.perte = Math.max(0, v.downAt - v.sauv); }
+        else if (n.up[autre] && n.up.bkp && n.l2) { v.loc = autre; v.st = 'restore'; v.eta = t + (n.up.sbk ? T.local : T.sansVeeam); v.perte = Math.max(0, v.downAt - v.sauv); }
       } else if (v.st === 'boot' && t >= v.eta) { v.st = 'on'; v.downAt = null; }
       else if (v.st === 'restore' && t >= v.eta) { v.st = 'on'; v.downAt = null; this.log(v.nom + ' restaurée sur ' + D.equip[v.loc].nom + ' par Veeam.', 'ok'); }
       else if (v.st === 'on' && v.loc !== v.home && n.up[v.home]) { v.loc = v.home; this.log(v.nom + ' revient sur ' + D.equip[v.home].nom + ' sans arrêt.', 'ok'); }
@@ -170,14 +173,14 @@
   P.pilote = function () {
     const crit = ['ad', 'metier', 'fichiers'], bas = crit.filter(s => this.svc[s].st === 'down');
     if (!bas.length) return;
-    if (this.vms.some(v => v.st === 'enc')) { const v = this.vms.find(x => x.st === 'enc'); if (this.t - v.downAt >= T.enquete) this.restaurer(); return; }
+    if (this.vms.some(v => v.st === 'enc')) { const v = this.vms.find(x => x.st === 'enc'); if (this.t - v.downAt >= (this.pannes.has('rancontard') ? T.enqueteTard : T.enquete)) this.restaurer(); return; }
     if (this.vms.some(v => v.crit && ['boot', 'restore', 'failover', 'immuable'].includes(v.st))) return;
     if (!this.e.up.azure || !this.vms.some(v => v.crit && v.loc !== 'azure')) return;
     if (bas.some(s => this.svc[s].arret >= T.decision)) this.basculerAzure('Décision après 10 min d\'arrêt');
   };
 
   P.autonomie = function (u) { if (this.e.secteur || !this.e.up[u]) return null; const n = ['ups1', 'ups2'].filter(x => this.e.up[x]).length; return this.batt[u] / (Math.max(1, this.e.watts) / n) * 60; };
-  P.tempEquip = function (id) { if (!this.e.up[id]) return this.temp; const plus = { hv1: 21, hv2: 17, cam: 14, bkp: 12, ups1: 8, ups2: 8 }; return this.temp + (plus[id] != null ? plus[id] : 10); };
+  P.tempEquip = function (id) { if (!this.e.up[id]) return this.temp; const plus = { hv1: 21, hv2: 17, cam: 14, bkp: 12, sbk: 14, ups1: 8, ups2: 8 }; return this.temp + (plus[id] != null ? plus[id] : 10); };
   P.rapport = function () {
     const L = ['Rapport d\'essai du PRA', 'Heure simulée : ' + heure(this.t), 'Incidents actifs : ' + ([...this.pannes].map(x => this.nomPanne(x)).join(', ') || 'aucun'), '', 'Services'];
     D.services.forEach(d => { const s = this.svc[d.id]; L.push('- ' + d.nom + ' : ' + ({ ok: 'normal', degrade: 'en secours local', azure: 'servi par Azure', down: 'interrompu' })[s.st] + ', dernier arrêt ' + duree(s.arret) + ', objectif ' + duree(d.rto) + (s.perte ? ', données perdues ' + duree(s.perte) : '')); });
@@ -188,7 +191,7 @@
     const e = sim.e, u = e.up, p = sim.pannes, st = (ok, veille) => ok ? 'on' : veille ? 'veille' : 'ko', repli = sim.vms.some(v => v.loc === 'azure' && v.st === 'failover'), crit = sim.vms.some(v => v.crit && v.loc === 'azure' && v.st === 'on');
     return {
       fai1: st(e.fai1), fai2: st(e.fai2, e.fai2pret), neta: st(u.l3a && u.l2a), netb: st(u.l3b && u.l2b),
-      hv1: st(u.hv1 && e.l2), hv2: st(u.hv2 && e.l2), cam: st(u.cam && e.l2), bkp: st(u.bkp && e.l2), sauv: st(e.sauvegarde),
+      hv1: st(u.hv1 && e.l2), hv2: st(u.hv2 && e.l2), cam: st(u.cam && e.l2), bkp: st(u.bkp && e.l2), sbk: st(u.sbk && e.l2), sauv: st(e.sauvegarde), pilote: st(e.sauvegarde),
       batA: st(e.batA), batB: st(e.batB), copie: st(e.copieB), blob: st(e.blob), asr: crit || repli ? 'off' : st(e.asr),
       nomades: st(e.internet && !e.site, e.azureActif), nomazure: crit ? 'on' : 'off', vpn: e.azureActif && e.internet ? 'on' : 'off', demarre: repli ? 'on' : 'off', restaure: sim.vms.some(v => v.loc === 'azure' && !v.crit && v.st === 'failover') ? 'on' : 'off',
       sect1: st(e.secteur && !p.has('ups1') && !e.morte), sect2: st(e.secteur && !p.has('ups2') && !e.morte), sectc1: st(u.clim1), sectc2: st(u.clim2), sectb: st(e.secteur), voieA: st(e.voie.A), voieB: st(e.voie.B),

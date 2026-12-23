@@ -13,7 +13,7 @@
 <a class="evite" href="#contenu">Aller au contenu</a>
 <header class="barre">
   <a class="marque" href="#simulateur">PRA</a>
-  <nav aria-label="Sections"><a href="#simulateur">Simulateur</a><a href="#objectifs">Objectifs</a><a href="#serveurs">Serveurs</a><a href="#comparatif">Comparatif</a><a href="#budget">Budget</a><a href="#mise-en-oeuvre">Mise en œuvre</a><a href="#procedures">Procédures</a><a href="#vigilance">Vigilance</a></nav>
+  <nav aria-label="Sections"><a href="#simulateur">Simulateur</a><a href="#objectifs">Objectifs</a><a href="#serveurs">Serveurs</a><a href="#rancongiciel">Rançongiciel</a><a href="#comparatif">Comparatif</a><a href="#budget">Budget</a><a href="#mise-en-oeuvre">Mise en œuvre</a><a href="#procedures">Procédures</a><a href="#vigilance">Vigilance</a></nav>
   <button type="button" class="b-discret" id="theme">Thème</button>
 </header>
 <main id="contenu">
@@ -50,12 +50,16 @@
 <section id="objectifs"><h2>Trois services doivent repartir en moins de 4 heures</h2>
   <p>Le RTO est la durée d'arrêt maximale acceptée. Le RPO est la quantité maximale de données perdues, exprimée en temps. Hypothèses : 50 utilisateurs, deux bâtiments, 2,7 To à protéger, fibre à 500 Mbit/s.</p><div id="t-objectifs"></div></section>
 
-<section id="serveurs"><h2>Trois serveurs et deux NAS portent tous les services</h2>
+<section id="serveurs"><h2>Quatre serveurs et deux NAS portent tous les services</h2>
   <p>Les deux hôtes Hyper-V sont identiques, pour qu'un seul puisse faire tourner toutes les machines virtuelles.</p>
   <div id="fiches" class="fiches"></div><h3>Répartition de la mémoire des hôtes</h3><div id="memoire"></div><h3>Machines virtuelles</h3><div id="t-vms"></div><h3>Plan de VLAN proposé</h3><div id="t-vlans"></div></section>
 
+<section id="rancongiciel"><h2>Après un rançongiciel, les services critiques repartent en 2 h 10</h2>
+  <p>Azure Site Recovery réplique aussi les fichiers chiffrés : basculer ne sert à rien. Il faut restaurer une copie saine, vite. Quatre ajouts ramènent la reprise sous les objectifs, si l'attaque est détectée tout de suite.</p>
+  <div id="t-rancon"></div><p class="note">Délais estimés par le simulateur, à confirmer par un exercice chronométré. Une intrusion découverte tard demande une enquête et dépasse les objectifs.</p><button type="button" id="voir-rancon">Lancer l'attaque dans le simulateur</button><h3>Les quatre ajouts</h3><dl id="mesures-rancon" class="risques"></dl></section>
+
 <section id="comparatif"><h2>Veeam et Azure Site Recovery se complètent</h2>
-  <p>Azure Site Recovery seul réplique aussi les fichiers chiffrés par un rançongiciel. Veeam seul doit recréer 2 To dans Azure avant de repartir. Zerto se vend souvent par blocs de 25 VM, contre 7 ici.</p><div id="t-comparatif"></div><h3>Coût du logiciel et d'Azure sur 3 ans, hors matériel</h3><div id="g-couts"></div></section>
+  <p>Azure Site Recovery seul réplique aussi les fichiers chiffrés par un rançongiciel. Veeam seul doit recréer 2 To dans Azure avant de repartir. Zerto se vend souvent par blocs de 25 VM, contre 6 ici.</p><div id="t-comparatif"></div><h3>Coût du logiciel et d'Azure sur 3 ans, hors matériel et EDR</h3><div id="g-couts"></div></section>
 
 <section id="budget"><h2>Budget sur 3 ans</h2><div class="budget"><form id="calc" onsubmit="return false"></form><div id="total" aria-live="polite"></div></div><h3>Détail de l'investissement</h3><div id="t-capex"></div></section>
 
@@ -64,7 +68,7 @@
 <section id="procedures"><h2>Procédures de reprise</h2><p>Le type de sinistre décide de la méthode. Cochez les étapes au fur et à mesure : elles restent enregistrées dans ce navigateur.</p><div class="proc"><div class="seg vert" id="proc-choix" role="group" aria-label="Procédure"></div><div id="proc-corps"></div></div><h3>Tests réguliers</h3><div id="t-tests"></div></section>
 
 <section id="vigilance"><h2>Ce que la simulation met en évidence</h2><p>Ces points ne bloquent pas le projet, mais chacun peut faire échouer une reprise.</p><dl id="risques" class="risques"></dl><h3>À valider avant de signer</h3><div id="avalider" class="listes une"></div>
-  <h3>Fiabilité des chiffres</h3><p>Les tarifs Azure ont été lus dans l'API publique de Microsoft le 23 décembre 2026, région France Centre. Les prix Dell, Synology, Windows, Veeam et Zerto viennent d'extraits de recherche web : un devis est indispensable. Les lignes « estimation » sont des ordres de grandeur sans source.</p><h3>Sources</h3><ul id="sources" class="sources"></ul></section>
+  <h3>Fiabilité des chiffres</h3><p>Les tarifs Azure ont été lus dans l'API publique de Microsoft le 23 décembre 2026, région France Centre. Les prix Dell, Synology, Windows, Veeam, Zerto et Defender viennent d'extraits de recherche web : un devis est indispensable. Les lignes « estimation » sont des ordres de grandeur sans source.</p><h3>Sources</h3><ul id="sources" class="sources"></ul></section>
 </main>
 <footer><p>Entreprise fictive. Livrable du 23 décembre 2026.</p></footer>
 <noscript><p class="note">Ce site a besoin de JavaScript. Le contenu complet est aussi dans le <a href="plan-de-reprise-activite.pdf">PDF</a>.</p></noscript>

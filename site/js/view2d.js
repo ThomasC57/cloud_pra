@@ -8,13 +8,13 @@
     ['voieA', 'elec', 'M335 604H371V560H395M395 560H399V230H405M165 604H141V230H165'], ['voieB', 'elec', 'M405 624H377V574H361V230H335M575 624H584V230H575'],
     ['froid1', 'froid', 'M112 345V668H250V652'], ['froid2', 'froid', 'M640 345V668H490V652'], ['chaud1', 'chaud', 'M250 184V170H92V215'], ['chaud2', 'chaud', 'M490 184V170H640V215'],
     ['fai1', 'data', 'M735 46H153V230H165'], ['fai2', 'data', 'M738 70H347V266H335'], ['neta', 'data', 'M165 230H153V462H165'], ['netb', 'data', 'M335 266H347V498H335'],
-    ['hv1', 'data', 'M335 462H391V237H405'], ['hv2', 'data', 'M335 462H391V289H405'], ['cam', 'data', 'M335 498H385V341H405'], ['bkp', 'data', 'M335 498H385V414H405'],
+    ['hv1', 'data', 'M335 462H391V237H405'], ['hv2', 'data', 'M335 462H391V289H405'], ['cam', 'data', 'M335 498H385V341H405'], ['bkp', 'data', 'M335 498H385V414H405'], ['sbk', 'data', 'M335 498H385V484H405'],
     ['batA', 'data', 'M335 498H365V178H704V230H730'], ['batB', 'data', 'M335 498H365V178H704V470H730'], ['nomades', 'data', 'M980 50H915'],
-    ['sauv', 'pra', 'M575 250H592V404H575'], ['copie', 'pra', 'M575 424H716V612H748'], ['asr', 'pra', 'M575 226H600V84H762M888 84H958V233H995'], ['blob', 'pra', 'M575 394H608V94H780M868 94H966V425H995'],
+    ['sauv', 'pra', 'M575 250H592V404H575'], ['pilote', 'pra', 'M575 484H592V436H575'], ['copie', 'pra', 'M575 424H716V612H748'], ['asr', 'pra', 'M575 226H600V84H762M888 84H958V233H995'], ['blob', 'pra', 'M575 394H608V94H780M868 94H966V425H995'],
     ['vpn', 'data', 'M905 72H974V168H995'], ['nomazure', 'data', 'M1200 96V146'], ['demarre', 'pra', 'M1120 262V286'], ['restaure', 'pra', 'M1120 396V376']
   ];
   const Y = { r1: 215, r2: 251, fw1: 287, fw2: 323, l3a: 367, l3b: 403, l2a: 447, l2b: 483 };
-  const S = { hv1: [215, 48], hv2: [269, 48], cam: [323, 40], bkp: [385, 60] };
+  const S = { hv1: [215, 48], hv2: [269, 48], cam: [323, 40], bkp: [385, 60], sbk: [464, 40] };
 
   function unite(id, x, y, w, h) {
     const e = D.equip[id], c = y + h / 2;
