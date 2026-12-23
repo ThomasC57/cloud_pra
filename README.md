@@ -2,6 +2,7 @@
 
 - [`site/`](site/) : site interactif avec simulateur 2D et 3D
 - [`plan-de-reprise-activite.pdf`](plan-de-reprise-activite.pdf) : livrable
+- [`site/video/presentation-pra.mp4`](site/video/presentation-pra.mp4) : vidéo de présentation, 54 secondes, sans son
 - [`architecture.excalidraw`](architecture.excalidraw) : schéma modifiable
 
 ## Publier avec GitHub Pages

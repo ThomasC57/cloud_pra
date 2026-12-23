@@ -103,7 +103,8 @@ footer{padding:3rem 1rem 2rem;color:var(--doux);display:grid;justify-items:cente
 @media(max-width:1280px){#chercher span,#chercher kbd{display:none}}
 @media(max-width:1080px){#simulateur.plein{display:block}.guide{flex-direction:column;align-items:stretch}}
 @media(max-width:720px){#theme span{display:none}.chiffres{grid-template-columns:1fr 1fr}.deux{grid-template-columns:1fr}.frise{order:2}.guide{order:0}.g-nav{flex-wrap:wrap}.f-ligne{grid-template-columns:6.4rem 1fr}}
-@media print{.appels,.csv,.toast,.guide{display:none!important}:root{--fond:#fff}}
+#presentation video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#11181f;border-radius:6px}
+@media print{#presentation,.appels,.csv,.toast,.guide{display:none!important}:root{--fond:#fff}}
 /* Simulateur : schéma et commandes tiennent ensemble dans l'écran */
 #simulateur{padding-top:3.5rem;scroll-margin-top:-2.8rem}#simulateur>h2{font-size:clamp(1.5rem,2.4vw,2rem)}
 .cabine{display:flex;flex-direction:column;gap:.6rem;height:calc(100dvh - 132px);min-height:480px;max-height:1020px}.atelier{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) 372px;grid-template-rows:minmax(0,1fr)}

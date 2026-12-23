@@ -10,6 +10,7 @@ Ouvrir `index.html` dans un navigateur. Aucune installation ni connexion Interne
 - `js/inspection.js` : ouverture animée d'un appareil dans la visite
 - `js/app.js` : panneau, thème, calculateur de budget, listes à cocher
 - `js/outils.js` : démonstration guidée, recherche (Ctrl K), lien de partage, plein écran, frise, export CSV
+- `video/` : vidéo de présentation et son image d’accueil
 
 Paramètres d'adresse : `?vue=3d` ou `visite`, `?cadre=site` ou `pra`, `?pannes=secteur.ups1`, `?demo`.
 
