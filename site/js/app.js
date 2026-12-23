@@ -2,7 +2,7 @@
   const D = window.DATA, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const eur = n => Math.round(n).toLocaleString('fr-FR').replace(/\s/g, '\u00a0') + '\u00a0€', dur = Sim.duree, d1 = n => n.toFixed(1).replace('.', ',');
   const mem = { lire: k => { try { return JSON.parse(localStorage.getItem('pra-' + k)); } catch (e) { return null; } }, ecrire: (k, v) => { try { localStorage.setItem('pra-' + k, JSON.stringify(v)); } catch (e) { /* stockage bloqué : tant pis */ } } };
-  const table = (cols, rows, cls) => `<div class="defile" tabindex="0"><table class="${cls || ''}"><thead><tr>${cols.map(c => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const table = (cols, rows, cls, csv) => `${csv ? `<button type="button" class="csv" data-csv="${csv}">Exporter en CSV</button>` : ''}<div class="defile" tabindex="0"><table class="${cls || ''}"><thead><tr>${cols.map(c => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
   /* ---------- Simulateur ---------- */
   const sim = new Sim(); let sel = null, mode = '2d', vue = 'tout', pause = false, v3 = null, visible = true;
@@ -53,6 +53,7 @@
     m('net', e.site ? 'Perdu' : e.fai1 ? (e.fai2pret ? 'Fournisseur 1' : 'Fournisseur 1, sans secours') : e.internet ? 'Fournisseur 2, sans secours' : 'Coupé', !e.internet ? 'ko' : e.fai1 && e.fai2pret ? '' : 'alerte'); const rp = sim.vm('metier'), age = sim.t - rp.repl; m('repl', rp.loc === 'azure' ? 'Bascule active' : 'Il y a ' + dur(age), rp.loc !== 'azure' && age > 15 ? 'ko' : '');
     D.services.forEach(d => { const s = sim.svc[d.id], n = $(`.svc[data-s=${d.id}]`); n.dataset.st = s.st; set(n.children[1], ETAT[s.st] + (s.raison ? ' : ' + s.raison.toLowerCase().replace('azure', 'Azure').replace('veeam', 'Veeam') : '')); const k = Math.min(1, s.arret / d.rto); n.querySelector('i').style.width = (k * 100).toFixed(1) + '%'; n.classList.toggle('hors', s.arret > d.rto || (s.perte && d.rpo && s.perte > d.rpo)); set(n.lastChild, s.arret ? `${s.st === 'down' ? 'Arrêt en cours' : 'Dernier arrêt'} : ${dur(s.arret)} sur ${dur(d.rto)}` + (s.perte ? `, ${dur(s.perte)} de données perdues` : '') : `Objectif de reprise : ${dur(d.rto)}`); });
     $('#a-retour').disabled = !sim.peutRentrer(); $('#a-immu').disabled = !sim.vms.some(v => v.st === 'enc'); $('#a-azure').disabled = !sim.vms.some(v => v.crit && v.loc !== 'azure');
+    if (window.PRA && PRA.apres) PRA.apres();
     vif(); journal(tout && !$('#p-journal').hidden);
   }
 
@@ -63,7 +64,8 @@
     mode = m; scene.dataset.mode = m; $$('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); if (v3) { v3.taille(); if (m === '3d') v3.vue(vue); } if (m === '2d') v2.vue(vue); rendre();
   }
   scene.dataset.mode = '2d'; $$('#mode button').forEach(b => b.onclick = () => passer(b.dataset.mode));
-  $$('#vues button').forEach(b => b.onclick = () => { vue = b.dataset.vue; $$('#vues button').forEach(x => x.setAttribute('aria-pressed', x === b)); (mode === '3d' ? v3 : v2).vue(vue); });
+  function cadrer(v) { vue = v; $$('#vues button').forEach(x => x.setAttribute('aria-pressed', x.dataset.vue === v)); (mode === '3d' ? v3 : v2).vue(v); }
+  $$('#vues button').forEach(b => b.onclick = () => cadrer(b.dataset.vue));
   $$('#couches input').forEach(i => i.onchange = () => { couches[i.dataset.c] = i.checked; v2.couche(i.dataset.c, i.checked); if (v3) v3.couche(i.dataset.c, i.checked); rendre(); });
   const mettrePause = p => { pause = p; set($('#pause'), p ? 'Reprendre' : 'Pause'); v2.pause(p); }; $('#pause').onclick = () => mettrePause(!pause);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) mettrePause(true);
@@ -72,8 +74,11 @@
   (function boucle(ms) { const dt = Math.min(.1, (ms - av) / 1000 || 0); av = ms; if (visible && !document.hidden) { if (!pause) sim.step(dt * +$('#vitesse').value); if (ms - dernier > 120) { dernier = ms; rendre(); } if (mode === '3d' && v3) v3.image(ms, dt, !pause); } requestAnimationFrame(boucle); })(av);
   fiche(); rendre(true);
 
-  $('#theme').onclick = () => { const r = document.documentElement, s = r.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); r.dataset.theme = s === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('pra-theme', r.dataset.theme); } catch (e) { /* rien */ } if (v3) { v3.theme(); rendre(); } };
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (v3) { v3.theme(); rendre(); } });
+  const sombre = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+  function majTheme() { const s = sombre(); document.documentElement.classList.toggle('nuit', s); $('#theme span').textContent = s ? 'Clair' : 'Sombre'; $('#theme').setAttribute('aria-label', s ? 'Passer au thème clair' : 'Passer au thème sombre'); $('meta[name=theme-color]').content = s ? '#19222b' : '#ffffff'; if (v3) { v3.theme(); rendre(); } }
+  $('#theme').onclick = () => { const r = document.documentElement; r.dataset.theme = sombre() ? 'light' : 'dark'; try { localStorage.setItem('pra-theme', r.dataset.theme); } catch (e) { /* rien */ } majTheme(); };
+  majTheme();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', majTheme);
 
   /* ---------- Contenu du livrable ---------- */
   $('#t-objectifs').innerHTML = table(['Service', 'RTO visé', 'RPO visé', 'Données à protéger'], D.services.map(s => [s.nom, dur(s.rto), s.rpo ? dur(s.rpo) : 'Images non copiées', s.go]));
@@ -81,13 +86,13 @@
   $('#fiches').addEventListener('click', e => { const id = e.target.dataset.voir; if (id) { choisir(id); $('#simulateur').scrollIntoView({ behavior: 'smooth' }); } });
   const barre = (nom, l) => { const s = l.reduce((a, v) => a + v.ram, 0); return `<div class="mem"><b>${nom}</b><div class="mem-b">${l.map(v => `<span style="width:${v.ram / 1.28}%" title="${v.nom}, ${v.ram} Go">${v.nom.slice(3)}${v.ram > 8 ? ' ' + v.ram : ''}</span>`).join('')}</div><small>${s} Go sur 128</small></div>`; };
   $('#memoire').innerHTML = barre('SRV-HV1', D.vms.filter(v => v.home === 'hv1')) + barre('SRV-HV2', D.vms.filter(v => v.home === 'hv2')) + barre('Tout sur un seul hôte', D.vms);
-  $('#t-vms').innerHTML = table(['VM', 'Hôte', 'Système', 'vCPU', 'Mémoire', 'Disque', 'Rôle'], D.vms.map(v => [v.nom, D.equip[v.home].nom, v.os, v.cpu, v.ram + ' Go', v.disque >= 1000 ? v.disque / 1000 + ' To' : v.disque + ' Go', v.role]));
-  $('#t-vlans').innerHTML = table(['VLAN', 'Usage', 'Réseau'], D.vlans, 'court');
+  $('#t-vms').innerHTML = table(['VM', 'Hôte', 'Système', 'vCPU', 'Mémoire', 'Disque', 'Rôle'], D.vms.map(v => [v.nom, D.equip[v.home].nom, v.os, v.cpu, v.ram + ' Go', v.disque >= 1000 ? v.disque / 1000 + ' To' : v.disque + ' Go', v.role]), '', 'machines-virtuelles');
+  $('#t-vlans').innerHTML = table(['VLAN', 'Usage', 'Réseau'], D.vlans, 'court', 'plan-vlan');
   $('#t-rancon').innerHTML = table(['Service', 'Objectif', 'Avant renforcement', 'Après renforcement'], D.rancon.delais, 'rancon'); $('#mesures-rancon').innerHTML = D.rancon.mesures.map(m => `<div><dt>${m[0]}</dt><dd>${m[1]}<b>${m[2]}</b></dd></div>`).join('');
   $('#voir-rancon').onclick = () => { sim.scenario(['rancon']); onglet('journal'); rendre(true); $('#simulateur').scrollIntoView({ behavior: 'smooth' }); };
-  $('#t-comparatif').innerHTML = table(['Critère', ...D.comparatif.cols], D.comparatif.rows, 'comp');
+  $('#t-comparatif').innerHTML = table(['Critère', ...D.comparatif.cols], D.comparatif.rows, 'comp', 'comparatif');
   $('#g-couts').innerHTML = D.comparatif.couts.map(c => `<div class="cout ${c[0].includes(' et ') ? 'retenu' : ''}"><b>${c[0]}</b><div><i style="width:${c[1] / 900}%"></i>${c[2] > c[1] ? `<i class="plage" style="width:${(c[2] - c[1]) / 900}%"></i>` : ''}<span>${c[2] > c[1] ? eur(c[1]) + ' à ' + eur(c[2]) : eur(c[1])}</span></div><small>${c[3]}</small></div>`).join('');
-  $('#t-capex').innerHTML = table(['Poste', 'Quantité', 'Prix unitaire HT', 'Total HT', 'Base du chiffre'], [...D.capex.map(c => [c[0], c[1], eur(c[2]), eur(c[3]), c[4]]), ['Prestation d\'intégration', '18 jours', eur(900), eur(16200), 'Estimation'], ['Total', '', '', eur(D.capex.reduce((a, c) => a + c[3], 16200)), '']], 'capex');
+  $('#t-capex').innerHTML = table(['Poste', 'Quantité', 'Prix unitaire HT', 'Total HT', 'Base du chiffre'], [...D.capex.map(c => [c[0], c[1], eur(c[2]), eur(c[3]), c[4]]), ['Prestation d\'intégration', '18 jours', eur(900), eur(16200), 'Estimation'], ['Total', '', '', eur(D.capex.reduce((a, c) => a + c[3], 16200)), '']], 'capex', 'investissement');
 
   const T = D.tarifs, champs = [['vm', 'VM répliquées dans Azure', 1, 7, 1, 3, ''], ['go', 'Disques répliqués', 256, 8192, 128, 2688, ' Go'], ['blob', 'Sauvegardes dans Azure', 1, 30, 1, 5, ' To'], ['lic', 'Licences Veeam, par lots de 5', 5, 50, 5, 10, ''], ['ess', 'Essais de bascule par an', 1, 12, 1, 2, ''], ['edr', 'Postes et serveurs protégés par l\'EDR', 0, 100, 5, 60, '']];
   $('#calc').innerHTML = '<label class="inter"><input type="checkbox" role="switch" id="c-neuf" checked><span>Acheter des serveurs et NAS neufs</span></label>' + champs.map(c => `<label class="curseur" for="c-${c[0]}"><span>${c[1]}</span><output id="v-${c[0]}"></output><input type="range" id="c-${c[0]}" min="${c[2]}" max="${c[3]}" step="${c[4]}" value="${c[5]}"></label>`).join('');
@@ -111,5 +116,5 @@
   $('#risques').innerHTML = D.vigilance.map(v => `<div><dt>${v[0]}</dt><dd>${v[1]}</dd></div>`).join(''); $('#sources').innerHTML = D.sources.map(s => `<li><a href="${s[1]}">${s[0]}</a></li>`).join('');
 
   const liens = $$('.barre nav a'), io = new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting) liens.forEach(a => { if (a.hash === '#' + x.target.id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); }); }), { rootMargin: '-30% 0px -65%' }); $$('main section[id]').forEach(s => io.observe(s));
-  window.PRA = { sim, get v3() { return v3; } };
+  window.PRA = { sim, rendre, choisir, passer, cadrer, onglet, proc, mettrePause, basculerTheme: () => $('#theme').click(), get mode() { return mode; }, get vue() { return vue; }, get v3() { return v3; } };
 })();

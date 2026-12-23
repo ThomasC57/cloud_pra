@@ -17,7 +17,7 @@
     this.t = 0; this.pannes = new Set(); this.batt = { ups1: BATT, ups2: BATT }; this.temp = 22; this.surchauffe = false;
     this.cout = 0; this.journal = []; this.retourEta = null; this.prev = {};
     this.vms = D.vms.map(v => ({ ...v, loc: v.home, st: 'on', eta: 0, downAt: null, repl: 0, sauv: v.crit ? 0 : -720, perte: 0 }));
-    this.svc = {}; D.services.forEach(s => { this.svc[s.id] = { st: 'ok', depuis: null, arret: 0, perte: null, raison: '' }; });
+    this.hist = {}; this.svc = {}; D.services.forEach(s => { this.svc[s.id] = { st: 'ok', depuis: null, arret: 0, perte: null, raison: '' }; });
     this.calcul(); this.log('Fonctionnement normal.', 'ok');
   };
   P.log = function (txt, niveau) { this.journal.unshift({ t: this.t, heure: heure(this.t), txt, niveau: niveau || 'info' }); if (this.journal.length > 200) this.journal.pop(); };
@@ -165,6 +165,7 @@
       const s = this.svc[d.id], [st, raison] = res[d.id];
       if (st === 'down') { if (s.st !== 'down') { s.depuis = this.t; s.arret = 0; s.perte = null; if (dt || this.pannes.size) this.log(d.nom + ' : service interrompu.', 'ko'); } s.arret = this.t - s.depuis; if (s.arret > d.rto && !s.depasse) { s.depasse = true; this.log(d.nom + ' : objectif de reprise dépassé (' + duree(d.rto) + ').', 'ko'); } }
       else if (s.st === 'down') { s.arret = this.t - s.depuis; s.perte = src[d.id] ? vm(src[d.id]).perte : null; s.depasse = false; const okT = s.arret <= d.rto, okP = d.rpo == null || s.perte == null || s.perte <= d.rpo; this.log(d.nom + ' rétabli après ' + duree(s.arret) + (s.perte ? ', ' + duree(s.perte) + ' de données perdues' : '') + '. ' + (okT && okP ? 'Objectifs tenus.' : !okT ? 'RTO dépassé.' : 'RPO dépassé.'), okT && okP ? 'ok' : 'ko'); }
+      const h = this.hist[d.id] = this.hist[d.id] || [[0, 'ok']]; if (h[h.length - 1][1] !== st) h.push([this.t, st]);
       s.st = st; s.raison = raison;
     });
   };
